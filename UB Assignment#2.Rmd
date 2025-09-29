@@ -1,0 +1,153 @@
+---
+title: "UB Assignment#2"
+author: "Marzan Wahab"
+date: "2025-09-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+```{r}
+library(readr)
+library(caret)
+library(class)
+library(gmodels)
+library(rmarkdown)
+library(FNN)
+```
+```{r}
+UniversalBank <- read_csv("UniversalBank.csv")
+View(UniversalBank)
+UniversalBankDF<- UniversalBank[-c(1,5)] # remove ID & Zipcode
+UniversalBankDF$Education<- as.factor(UniversalBankDF$Education) 
+Education_Dummy<- model.matrix(~ Education -1,UniversalBankDF)
+UniversalBankDF<- cbind(UniversalBankDF,Education_Dummy)
+UniversalBankDF<- subset(UniversalBankDF,select = -c(Education))
+summary(UniversalBankDF)
+UB_z_normalized<-preProcess(UniversalBankDF[-7],method=c("range"))# norm w/out target
+UniversalBankDF_normalized=predict(UB_z_normalized,UniversalBankDF[-7])
+UB_DF <-cbind( UniversalBankDF_normalized,
+              `Personal Loan`=UniversalBankDF$`Personal Loan`)
+# Final normalized data with target$personal loan
+summary(UB_DF)
+```
+```{r}
+#Partition data Train=0.6,Valid=0.4 
+set.seed(123)
+Train_index<-createDataPartition(UB_DF$`Personal Loan`,p=0.6,list = FALSE)
+traindf_norm <- UB_DF[Train_index, ] # train set 3000 customers
+validdf_norm <-UB_DF[-Train_index, ] # validation 2000 customers
+View(traindf_norm) # normalized the training data
+```
+```{r}
+#Separate Predictors and Targets or Labels
+TrainPred_x <- traindf_norm [ ,-14] 
+trainlabels_y <- traindf_norm$`Personal Loan` 
+valid_predictor_x <- validdf_norm[ ,-14]
+validlabes_y <- validdf_norm$`Personal Loan`
+# predict KNN with k=1
+knnpredict.k1<- knn(train = TrainPred_x, test = valid_predictor_x,
+                    cl=trainlabels_y, k= 1)
+confusionMatrix(knnpredict.k1, as.factor(validlabes_y))
+```
+```{r}
+#best k
+set.seed(123)
+k_values<- seq(1,35,2)
+accuracy<- c()
+for (k in k_values) {
+  pred_model<-knn(train = TrainPred_x, test = valid_predictor_x,
+                  cl=trainlabels_y, k= k)
+  confusion_mat<- confusionMatrix (pred_model,as.factor(validlabes_y))
+  accuracy<- c(accuracy, confusion_mat$overall['Accuracy'])
+}
+results<-data.frame(k=k_values, Accuracy=round(accuracy, 5))
+print(results)
+best_k<- results$k[which.max(results$Accuracy)]
+print(best_k)
+best_accuracy<- max(results$Accuracy)
+print(best_accuracy)
+CrossTable (x=validlabes_y,y=pred_model,prop.chisq = FALSE)
+```
+```{r}
+#predict for new constumer
+new_DF<-data.frame(
+  Age=40,
+  Experience=10,
+  Income=84,
+  Family=2,
+  CCAvg=2,
+  MOrtgage=0,
+  SecuritiesAccount=0,
+  CDAccount=0,
+  Online=1,
+  Creditcard=1,
+  Education_1=0,
+  Education_2=1,
+  Education_3=0
+  )
+knnpredict_NewDF<- knn(train = TrainPred_x, test = new_DF,
+                    cl=trainlabels_y, k= 1) # ran KNN with k=1
+print(knnpredict_NewDF)
+```
+```{r}
+set.seed(123)
+k_values<- seq(1,35,2)
+accuracy<- c()
+for (k in k_values) {
+  pred_model<-knn(train = TrainPred_x, test = new_DF,
+                  cl=trainlabels_y, k= k)
+  acc<- mean(pred_model== validlabes_y)
+  accuracy<- c(accuracy,acc)
+}
+```
+
+
+```{r}
+# choosing best K with range of odd values with highest accuracy(just to avoid over fitting with small k and under fitting with very large k)
+set.seed(123)
+k_values<- seq(1,15,2)
+accuracy<- c()
+for (k in k_values) {
+  pred_NewDFmodel <-knn(train = TrainPred_x, test = new_DF,
+                  cl=trainlabels_y, k= k)
+  confusion_mat<- confusionMatrix(pred_NewDFmodel,as.factor(validlabes_y))
+  accuracy<- c(accuracy, confusion_mat$overall['Accuracy'])
+}
+
+```
+
+```
+```{r}
+
+```
+
+```
+
+
+
+```
+
+
+
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
