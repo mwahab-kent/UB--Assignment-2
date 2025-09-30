@@ -61,7 +61,7 @@ accuracy<- c()
 for (k in k_values) {
   pred_model<-knn(train = TrainPred_x, test = valid_predictor_x,
                   cl=trainlabels_y, k= k)
-  confusion_mat<- confusionMatrix (pred_model,as.factor(validlabes_y))
+  confusion_mat <- confusionMatrix (pred_model,as.factor(validlabes_y))
   accuracy<- c(accuracy, confusion_mat$overall['Accuracy'])
   print(confusion_mat)
 }
@@ -104,7 +104,6 @@ set.seed(123)
 index_train2<- createDataPartition(UB_DF$`Personal Loan`,p=0.5,list = FALSE)
 trainData<-UB_DF[index_train2, ]
 tempdata<- UB_DF[-index_train2,]
-summary()
 
 index_valid2<- createDataPartition(tempdata$`Personal Loan`,
                                    p=0.6, list = FALSE)
