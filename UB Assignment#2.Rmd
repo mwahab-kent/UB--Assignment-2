@@ -31,6 +31,7 @@ UB_DF <-cbind( UniversalBankDF_normalized,
               `Personal Loan`=UniversalBankDF$`Personal Loan`)
 # Final normalized data with target$personal loan
 summary(UB_DF)
+# Normalized data set means scaled numeric predictor between 0-1. KNN will be biased toward large data scales
 ```
 ```{r}
 #Partition data Train=0.6,Valid=0.4 
@@ -50,17 +51,19 @@ validlabes_y <- validdf_norm$`Personal Loan`
 knnpredict.k1<- knn(train = TrainPred_x, test = valid_predictor_x,
                     cl=trainlabels_y, k= 1)
 confusionMatrix(knnpredict.k1, as.factor(validlabes_y))
+# per confusion matrix with k=1, 96% validation data is classified correctly.specifiity 70% identifies tha most non-accepting customers were identified correctly.
 ```
 ```{r}
 #best k
 set.seed(123)
-k_values<- seq(1,35,2)
+k_values<- seq(1,25,2)
 accuracy<- c()
 for (k in k_values) {
   pred_model<-knn(train = TrainPred_x, test = valid_predictor_x,
                   cl=trainlabels_y, k= k)
   confusion_mat<- confusionMatrix (pred_model,as.factor(validlabes_y))
   accuracy<- c(accuracy, confusion_mat$overall['Accuracy'])
+  print(confusion_mat)
 }
 results<-data.frame(k=k_values, Accuracy=round(accuracy, 5))
 print(results)
@@ -69,6 +72,8 @@ print(best_k)
 best_accuracy<- max(results$Accuracy)
 print(best_accuracy)
 CrossTable (x=validlabes_y,y=pred_model,prop.chisq = FALSE)
+# per cross table it shows the model classifies the majority of hte customers 
+# output of bestk and corresponding accuracy
 ```
 ```{r}
 #predict for new constumer
@@ -78,50 +83,57 @@ new_DF<-data.frame(
   Income=84,
   Family=2,
   CCAvg=2,
-  MOrtgage=0,
-  SecuritiesAccount=0,
-  CDAccount=0,
+  Mortgage=0,
+  `Securities Account`=0,
+  `CD Account`=0,
   Online=1,
-  Creditcard=1,
-  Education_1=0,
-  Education_2=1,
-  Education_3=0
+  CreditCard=1,
+  Education1=0,
+  Education2=1,
+  Education3=0,
+  check.names=FALSE
   )
-knnpredict_NewDF<- knn(train = TrainPred_x, test = new_DF,
-                    cl=trainlabels_y, k= 1) # ran KNN with k=1
-print(knnpredict_NewDF)
+new_DF_norm <- predict(UB_z_normalized,new_DF)
+knnpredict_NewDF<- knn(train = TrainPred_x, test = new_DF_norm,
+                    cl=trainlabels_y, k= best_k)
+cat("Prediction for NewDF=",knnpredict_NewDF, "\n")
 ```
 ```{r}
+#repartition data train=0.5,valid=0.3,test=0.2
 set.seed(123)
-k_values<- seq(1,35,2)
-accuracy<- c()
-for (k in k_values) {
-  pred_model<-knn(train = TrainPred_x, test = new_DF,
-                  cl=trainlabels_y, k= k)
-  acc<- mean(pred_model== validlabes_y)
-  accuracy<- c(accuracy,acc)
-}
-```
+index_train2<- createDataPartition(UB_DF$`Personal Loan`,p=0.5,list = FALSE)
+trainData<-UB_DF[index_train2, ]
+tempdata<- UB_DF[-index_train2,]
+summary()
 
-
-```{r}
-# choosing best K with range of odd values with highest accuracy(just to avoid over fitting with small k and under fitting with very large k)
-set.seed(123)
-k_values<- seq(1,15,2)
-accuracy<- c()
-for (k in k_values) {
-  pred_NewDFmodel <-knn(train = TrainPred_x, test = new_DF,
-                  cl=trainlabels_y, k= k)
-  confusion_mat<- confusionMatrix(pred_NewDFmodel,as.factor(validlabes_y))
-  accuracy<- c(accuracy, confusion_mat$overall['Accuracy'])
-}
-
-```
-
+index_valid2<- createDataPartition(tempdata$`Personal Loan`,
+                                   p=0.6, list = FALSE)
+validdata<- tempdata[index_valid2, ]
+testdata<- tempdata[-index_valid2, ]
+x_train<-trainData[,-7]
+y_train<- as.factor(trainData$`Personal Loan`)
+x_valid <- validdata[,-7]
+y_valid <- as.factor(validdata$`Personal Loan`)
+x_test <- testdata [-7]
+y_test<- as.factor(testdata$`Personal Loan`)
+validpred<- knn(train=x_train, test = x_valid , cl=y_train, k=best_k)
+confusionMatrix(validpred,as.factor(y_valid))
+testpred<- knn(train = x_train, test= x_test, cl=y_train, k=best_k)
+confusionMatrix(testpred,as.factor(y_test))
+# Both confusion matrices shows perfect classification.In train=0.6,valid=0.4,1357 recognized as non accepting loans and 143 accepted loans. In repartition data, train=0.5,valid=0.3 and test=o.2, again all 892 consumer recognized nonloan acceptor and 108 accepted loan correctly.although it had perfect accuracy, my prediction model with k=1 has higher chance of over fitting.
 ```
 ```{r}
 
 ```
+```{r}
+
+
+```
+
+```
+```{r}
+
+```
 
 ```
 
@@ -130,24 +142,3 @@ for (k in k_values) {
 ```
 
 
-
-
-## R Markdown
-
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
-
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
-
-```{r cars}
-summary(cars)
-```
-
-## Including Plots
-
-You can also embed plots, for example:
-
-```{r pressure, echo=FALSE}
-plot(pressure)
-```
-
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
